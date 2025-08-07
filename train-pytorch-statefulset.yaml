@@ -1,0 +1,46 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: train-pytorch
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: train-pytorch
+  ports:
+    - name: master-port
+      port: 29500
+      targetPort: 29500
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: train-pytorch
+  namespace: default
+spec:
+  serviceName: train-pytorch
+  replicas: 5
+  selector:
+    matchLabels:
+      app: train-pytorch
+  template:
+    metadata:
+      labels:
+        app: train-pytorch
+    spec:
+      containers:
+      - name: train-pytorch
+        image: shishirkhandelwal02/train-pytorch:0.7
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+        command: ["/bin/bash", "-c", "export RANK=${HOSTNAME##*-}; python train.py; echo 'Training complete. Keeping pod alive...'; tail -f /dev/null"]
+        env:
+          - name: WORLD_SIZE
+            value: "5"
+          - name: MASTER_ADDR
+            value: "train-pytorch"
+          - name: MASTER_PORT
+            value: "29500"
+---
